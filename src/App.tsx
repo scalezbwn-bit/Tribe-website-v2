@@ -24,7 +24,6 @@ import {
   ensureMemberPassForUser,
   fetchUpiSettingsFromFirestore,
   handleFirestoreError,
-  linkAppleAccount,
   linkGoogleAccount,
   lookupMemberPassForAdmin,
   mapMemberPassDoc,
@@ -417,24 +416,10 @@ export default function App() {
       const updated = await linkGoogleAccount();
       if (updated) {
         setLinkedProviders(updated);
-        setLinkNotice('Google account linked. Both Google and Apple now open this same Tribe Pass.');
+        setLinkNotice('Google account linked. You can now access this Tribe Pass with Google.');
       }
     } catch (error) {
       setLinkError(formatOAuthError(error, 'Google'));
-    }
-  };
-
-  const handleLinkApple = async () => {
-    setLinkError('');
-    setLinkNotice('');
-    try {
-      const updated = await linkAppleAccount();
-      if (updated) {
-        setLinkedProviders(updated);
-        setLinkNotice('Apple account linked. Both Google and Apple now open this same Tribe Pass.');
-      }
-    } catch (error) {
-      setLinkError(formatOAuthError(error, 'Apple'));
     }
   };
 
@@ -526,7 +511,6 @@ export default function App() {
               onGoogleSignIn={handleGoogleSignIn}
               onAppleSignIn={handleAppleSignIn}
               onLinkGoogle={handleLinkGoogle}
-              onLinkApple={handleLinkApple}
               onResendPassEmail={handleResendPassEmail}
               onUpdateProfile={handleUpdateProfile}
               onSignOut={handleSignOut}
@@ -562,10 +546,7 @@ export default function App() {
           )}
 
           {activePage === 'about' && (
-            <AboutPage
-              onBackHome={(sectionId) => navigate('home', sectionId)}
-              onOpenReserve={() => navigate('reserve')}
-            />
+            <AboutPage onBackHome={(sectionId) => navigate('home', sectionId)} />
           )}
 
           {activePage === 'privacy' && (

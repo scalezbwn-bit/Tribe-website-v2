@@ -265,10 +265,6 @@ export async function linkGoogleAccount(): Promise<string[] | null> {
   return linkWithPopupOrRedirect(buildGoogleProvider());
 }
 
-export async function linkAppleAccount(): Promise<string[] | null> {
-  return linkWithPopupOrRedirect(buildAppleProvider());
-}
-
 export async function resolveAuthRedirectResult(): Promise<User | null> {
   const result = await getRedirectResult(auth);
   return result?.user ?? null;

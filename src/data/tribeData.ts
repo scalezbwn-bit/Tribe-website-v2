@@ -9,13 +9,13 @@ import {
 } from '../types';
 
 export const BRAND_LOGO_FULL = {
-  src: '/assets/aistudio/WhatsApp_Image_2026-12-05_at_11.43.42_PM_6be22d82.jpeg',
-  alt: 'The Tribe Café & Dining — Eat. Vibe. Belong. logo',
+  src: '/assets/tribe-logo.svg',
+  alt: 'Banana Logo',
 };
 
 export const BRAND_LOGO_HEADER = {
-  src: '/assets/aistudio/WhatsApp_Image_2026-12-05_at_11.43.42_PM_6be22d82.jpeg',
-  alt: 'The Tribe',
+  src: '/assets/tribe-logo-header.svg',
+  alt: 'Banana Logo',
 };
 
 export const HERO_MEDIA = {

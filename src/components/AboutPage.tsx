@@ -4,10 +4,8 @@ import { ResilientImage } from './ResilientImage';
 
 export function AboutPage({
   onBackHome,
-  onOpenReserve,
 }: {
   onBackHome: (sectionId?: string) => void;
-  onOpenReserve: () => void;
 }) {
   return (
     <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
@@ -65,22 +63,13 @@ export function AboutPage({
         ))}
       </div>
 
-      <div className="bg-[#141413] text-[#F8F8F6] rounded-xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div className="space-y-1">
-          <div className="font-display text-xl font-semibold text-white">
-            Visit The Tribe in Perbirhata
-          </div>
-          <p className="text-sm text-zinc-300">
-            {CAFE_INFO.addressLine1}, {CAFE_INFO.cityPin} · {CAFE_INFO.hoursWeek}
-          </p>
+      <div className="bg-[#141413] text-[#F8F8F6] rounded-xl p-6 sm:p-8 space-y-1">
+        <div className="font-display text-xl font-semibold text-white">
+          Visit The Tribe in Perbirhata
         </div>
-        <button
-          type="button"
-          onClick={onOpenReserve}
-          className="px-5 py-2.5 min-h-[44px] bg-[#523018] hover:bg-[#6A4021] text-white text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          Reserve a Table
-        </button>
+        <p className="text-sm text-zinc-300">
+          {CAFE_INFO.addressLine1}, {CAFE_INFO.cityPin} · {CAFE_INFO.hoursWeek}
+        </p>
       </div>
     </section>
   );

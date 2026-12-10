@@ -291,7 +291,7 @@ export function OrderPage({
           <div className="text-xs text-zinc-500 flex flex-wrap items-center gap-2">
             <span>The Tribe Ordering System</span>
             <span aria-hidden="true">·</span>
-            <span>Perbirhata &amp; Bardhaman Delivery</span>
+            <span>Bardhaman Delivery</span>
           </div>
           <h1 className="font-display text-[clamp(2rem,3.6vw,3rem)] font-semibold leading-[1.1] tracking-tight text-[#141413]">
             Menu, Address &amp; Payment QR

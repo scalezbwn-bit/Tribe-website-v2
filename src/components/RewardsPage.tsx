@@ -36,7 +36,6 @@ interface RewardsPageProps {
   onGoogleSignIn: () => Promise<void>;
   onAppleSignIn: () => Promise<void>;
   onLinkGoogle: () => Promise<void>;
-  onLinkApple: () => Promise<void>;
   onResendPassEmail: () => Promise<void>;
   onUpdateProfile: (displayName: string, phone: string) => Promise<void>;
   onSignOut: () => Promise<void>;
@@ -77,7 +76,6 @@ export function RewardsPage({
   onGoogleSignIn,
   onAppleSignIn,
   onLinkGoogle,
-  onLinkApple,
   onResendPassEmail,
   onUpdateProfile,
   onSignOut,
@@ -91,7 +89,7 @@ export function RewardsPage({
 }: RewardsPageProps) {
   const [workspaceTab, setWorkspaceTab] = useState<'wallet' | 'staff'>('wallet');
   const [signingProvider, setSigningProvider] = useState<'google' | 'apple' | null>(null);
-  const [linkingProvider, setLinkingProvider] = useState<'google' | 'apple' | null>(null);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [passQrDataUrl, setPassQrDataUrl] = useState('');
 
   // Profile edit state
@@ -165,7 +163,6 @@ export function RewardsPage({
     ? REWARD_CATALOG.filter((item) => memberPass.balance >= item.tokenCost).length
     : 0;
   const hasGoogleLinked = linkedProviders.includes('google.com');
-  const hasAppleLinked = linkedProviders.includes('apple.com');
 
   return (
     <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
@@ -584,89 +581,44 @@ export function RewardsPage({
                     </button>
                   </div>
 
-                  {/* Multi-Phone Account Linking & Home Screen Install */}
+                  {/* Multi-Phone Google Link & Home Screen Install */}
                   <div className="pt-3 mt-2 border-t border-zinc-200 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs text-zinc-500">Multi-Phone Sign-In</span>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span
-                          className={`px-2 py-0.5 rounded border ${
-                            hasGoogleLinked
-                              ? 'bg-[#F3EFEA] border-[#523018]/30 text-[#523018] font-medium'
-                              : 'bg-zinc-50 border-zinc-200 text-zinc-500'
-                          }`}
-                        >
-                          Google {hasGoogleLinked ? 'Linked' : 'Not linked'}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded border ${
-                            hasAppleLinked
-                              ? 'bg-[#F3EFEA] border-[#523018]/30 text-[#523018] font-medium'
-                              : 'bg-zinc-50 border-zinc-200 text-zinc-500'
-                          }`}
-                        >
-                          Apple {hasAppleLinked ? 'Linked' : 'Not linked'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {(!hasGoogleLinked || !hasAppleLinked) && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {!hasGoogleLinked && (
+                    {!hasGoogleLinked && (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-zinc-500">Multi-Phone Sign-In</span>
                           <button
                             type="button"
-                            disabled={linkingProvider !== null}
+                            disabled={linkingGoogle}
                             onClick={async () => {
-                              setLinkingProvider('google');
+                              setLinkingGoogle(true);
                               try {
                                 await onLinkGoogle();
                               } finally {
-                                setLinkingProvider(null);
+                                setLinkingGoogle(false);
                               }
                             }}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] border border-zinc-300 bg-white hover:border-[#141413] disabled:opacity-60 text-xs font-medium text-[#141413] rounded-md transition-colors cursor-pointer"
                           >
                             <Link2 className="w-3.5 h-3.5 text-[#523018]" aria-hidden="true" />
-                            {linkingProvider === 'google'
-                              ? 'Linking Google...'
-                              : 'Link Google Account'}
+                            {linkingGoogle ? 'Linking Google...' : 'Link Google Account'}
                           </button>
+                        </div>
+
+                        {linkNotice && (
+                          <p className="text-xs font-medium text-[#523018] leading-relaxed">
+                            {linkNotice}
+                          </p>
                         )}
-                        {!hasAppleLinked && (
-                          <button
-                            type="button"
-                            disabled={linkingProvider !== null}
-                            onClick={async () => {
-                              setLinkingProvider('apple');
-                              try {
-                                await onLinkApple();
-                              } finally {
-                                setLinkingProvider(null);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] border border-zinc-300 bg-white hover:border-[#141413] disabled:opacity-60 text-xs font-medium text-[#141413] rounded-md transition-colors cursor-pointer"
-                          >
-                            <Link2 className="w-3.5 h-3.5 text-[#523018]" aria-hidden="true" />
-                            {linkingProvider === 'apple'
-                              ? 'Linking Apple...'
-                              : 'Link Apple Account'}
-                          </button>
+                        {linkError && (
+                          <p role="alert" className="text-xs font-medium text-red-700 leading-relaxed">
+                            {linkError}
+                          </p>
                         )}
                       </div>
                     )}
 
-                    {linkNotice && (
-                      <p className="text-xs font-medium text-[#523018] leading-relaxed">
-                        {linkNotice}
-                      </p>
-                    )}
-                    {linkError && (
-                      <p role="alert" className="text-xs font-medium text-red-700 leading-relaxed">
-                        {linkError}
-                      </p>
-                    )}
-
-                    <div className="pt-1">
+                    <div>
                       <PWAInstallButton variant="card" />
                     </div>
                   </div>
