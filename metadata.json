@@ -1,0 +1,6 @@
+{
+  "name": "The Tribe | Eat. Vibe. Belong.",
+  "description": "The Tribe at Sundaram Building, Perbirhata, Bardhaman. Multi-cuisine cafe, dining, events, rewards, and merchandise.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
