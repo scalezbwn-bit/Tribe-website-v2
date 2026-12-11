@@ -1,4 +1,5 @@
 import {
+  CustomerTestimonial,
   EventEntry,
   FeaturedDish,
   MenuGroup,
@@ -9,13 +10,13 @@ import {
 } from '../types';
 
 export const BRAND_LOGO_FULL = {
-  src: '/assets/tribe-logo.svg',
-  alt: 'Banana Logo',
+  src: '/assets/aistudio/WhatsApp_Image_2026-12-05_at_11.43.42_PM_6be22d82.jpeg',
+  alt: 'The Tribe Café & Dining — Eat. Vibe. Belong. logo',
 };
 
 export const BRAND_LOGO_HEADER = {
-  src: '/assets/tribe-logo-header.svg',
-  alt: 'Banana Logo',
+  src: '/assets/aistudio/WhatsApp_Image_2026-12-05_at_11.43.42_PM_6be22d82.jpeg',
+  alt: 'The Tribe',
 };
 
 export const HERO_MEDIA = {
@@ -826,6 +827,14 @@ function slugify(value: string): string {
     .replace(/(^-|-$)/g, '');
 }
 
+export function getMenuItemId(
+  menuKind: 'food' | 'beverages',
+  groupId: string,
+  itemName: string
+): string {
+  return `${menuKind}-${groupId}-${slugify(itemName)}`;
+}
+
 function buildVariants(
   item: { name: string; price: string; note?: string },
   baseId: string
@@ -944,8 +953,8 @@ export const PAYMENT_OPTIONS = [
 ];
 
 export function calculateTokensForBill(amount: number): number {
-  if (!Number.isFinite(amount) || amount < 10) return 0;
-  return Math.floor((amount / 100) * 10);
+  if (!Number.isFinite(amount) || amount < 500) return 0;
+  return Math.floor(amount / 500) * 20;
 }
 
 export function getTierDetails(lifetimeEarned: number): {
@@ -967,13 +976,79 @@ export function getTierDetails(lifetimeEarned: number): {
       name: 'Tribe Regular',
       nextTierName: 'Tribe Insider',
       tokensToNext: 500 - lifetimeEarned,
-      perkNote: 'Save TR!BE Tokens from every meal toward upcoming café merchandise.',
+      perkNote: 'Save TR!BE Tokens from meals and feedback toward upcoming café merchandise.',
     };
   }
   return {
     name: 'Newcomer',
     nextTierName: 'Tribe Regular',
     tokensToNext: 200 - lifetimeEarned,
-    perkNote: 'Earn 10 Tokens per ₹100 spent to unlock upcoming TR!BE Merchandise for free.',
+    perkNote:
+      'Earn 20 Tokens for every ₹500 spent (₹500+ bills) and 5 Tokens per feedback toward upcoming TR!BE Merchandise.',
   };
 }
+
+export const VISITOR_TESTIMONIALS: CustomerTestimonial[] = [
+  {
+    id: 'anirban-chatterjee',
+    guestName: 'Anirban Chatterjee',
+    guestContext: 'Burdwan University Postgrad · Evening Regular',
+    rating: 5,
+    visitDate: 'November 2026',
+    orderedItem: 'Penne Alfredo & Vietnamese Iced Coffee',
+    category: 'dining',
+    categoryLabel: 'Food & Kitchen',
+    featured: true,
+    quote:
+      'Used to settle for rushed roadside snacks near Birhata More before discovering Sundaram Building. The booths here give you space to actually talk over creamy Chicken Penne Alfredo and Vietnamese Iced Coffee without anyone hurrying your table.',
+  },
+  {
+    id: 'rituparna-sen',
+    guestName: 'Rituparna Sen',
+    guestContext: 'Perbirhata Resident · Family Dinner',
+    rating: 5,
+    visitDate: 'November 2026',
+    orderedItem: 'Gondhoraj Fish & Veg Farmhouse Pizza',
+    category: 'dining',
+    categoryLabel: 'Food & Kitchen',
+    quote:
+      'Brought my parents from Sadharghat Road for an early dinner. The Gondhoraj Fish had clean citrus aroma without masking the batter crunch, and the thin-crust Veg Farmhouse arrived hot straight from the kitchen.',
+  },
+  {
+    id: 'soumyadip-roy',
+    guestName: 'Soumyadip Roy',
+    guestContext: 'Alisha Architect · Coffee Bar Guest',
+    rating: 5,
+    visitDate: 'October 2026',
+    orderedItem: 'Biscoff Latte & Taro Milk Boba',
+    category: 'beverages',
+    categoryLabel: 'Coffee & Bar',
+    quote:
+      'Hard to find balanced espresso and proper boba drinks in Bardhaman without travelling out of town. I drop into Sundaram Building around 5 PM for a Biscoff Latte—warm, smooth, and consistently poured.',
+  },
+  {
+    id: 'shreya-banerjee',
+    guestName: 'Shreya Banerjee',
+    guestContext: 'Kanchannagar · Weekend Group Table',
+    rating: 4,
+    visitDate: 'October 2026',
+    orderedItem: 'Chilli Chicken & Vibe Tribe Mocktail',
+    category: 'ambience',
+    categoryLabel: 'Lounge & Vibe',
+    quote:
+      'Booked a booth for six on a Saturday evening. Warm pendant lights make the room feel relaxed even when tables fill up, and the Vibe Tribe orange-lychee mocktail paired well with dry Chilli Chicken.',
+  },
+  {
+    id: 'debjyoti-mukherjee',
+    guestName: 'Debjyoti Mukherjee',
+    guestContext: 'Golapbag · Late-Evening Diner',
+    rating: 5,
+    visitDate: 'September 2026',
+    orderedItem: 'Oriental Non Veg Sizzler & Sizzling Brownie',
+    category: 'ambience',
+    categoryLabel: 'Lounge & Vibe',
+    quote:
+      'Having a calm dine-in spot near Old LIC Office open until 11 PM changes weeknight plans completely. Portion sizes on the Oriental Sizzler easily feed two, and finishing with the Sizzling Brownie is a ritual now.',
+  },
+];
+

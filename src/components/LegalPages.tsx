@@ -192,8 +192,9 @@ export function TermsPage({ onBackHome }: { onBackHome: (sectionId?: string) => 
           </h2>
           <ul className="list-disc pl-5 space-y-1.5">
             <li>
-              Members earn 10 TR!BE Tokens per ₹100 spent on qualifying dine-in and call orders when
-              credited by counter staff using their Tribe Pass ID.
+              New members receive a +10 token welcome bonus, +5 TR!BE Tokens for every submitted
+              visit feedback, and 20 TR!BE Tokens for every ₹500 spent (on qualifying bills ₹500 and
+              above) when credited using their Tribe Pass ID.
             </li>
             <li>
               TR!BE Reward Tokens carry zero cash value, cannot be exchanged for currency, and

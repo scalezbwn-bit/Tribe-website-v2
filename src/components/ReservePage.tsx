@@ -16,7 +16,7 @@ interface ReservePageProps {
   savedReservation: TableReservation | null;
   memberPass: MemberPass | null;
   onNavigate: (page: PageId, sectionId?: string) => void;
-  onReserve: (reservation: TableReservation) => void;
+  onReserve: (reservation: TableReservation) => Promise<void> | void;
   onCancelReservation: () => void;
 }
 
@@ -31,11 +31,12 @@ export function ReservePage({
   const [partySize, setPartySize] = useState(4);
   const [date, setDate] = useState(getTomorrowDate);
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[2]);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState(memberPass?.displayName || '');
+  const [email, setEmail] = useState(memberPass?.email || '');
   const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleReservationSubmit = (e: FormEvent) => {
+  const handleReservationSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
@@ -54,17 +55,24 @@ export function ReservePage({
     }
 
     setFormError('');
-    onReserve({
-      confirmationCode: `TRB-${Math.floor(1000 + Math.random() * 9000)}`,
-      name: trimmedName,
-      email: trimmedEmail,
-      date,
-      timeSlot,
-      partySize,
-      seating,
-    });
-    setName('');
-    setEmail('');
+    setSubmitting(true);
+    try {
+      await onReserve({
+        confirmationCode: `TRB-${Math.floor(1000 + Math.random() * 9000)}`,
+        name: trimmedName,
+        email: trimmedEmail,
+        date,
+        timeSlot,
+        partySize,
+        seating,
+      });
+      setName('');
+      setEmail('');
+    } catch {
+      setFormError('Unable to save reservation right now. Please try again or call counter.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -280,9 +288,10 @@ export function ReservePage({
 
               <button
                 type="submit"
-                className="w-full sm:w-auto min-h-[46px] px-8 py-3 bg-[#523018] hover:bg-[#6A4021] text-white text-sm font-medium rounded-md transition-colors cursor-pointer"
+                disabled={submitting}
+                className="w-full sm:w-auto min-h-[46px] px-8 py-3 bg-[#523018] hover:bg-[#6A4021] disabled:opacity-60 text-white text-sm font-medium rounded-md transition-colors cursor-pointer"
               >
-                Confirm Table Reservation
+                {submitting ? 'Confirming Reservation...' : 'Confirm Table Reservation'}
               </button>
 
               <div className="pt-3 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">

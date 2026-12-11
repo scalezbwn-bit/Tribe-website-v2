@@ -22,8 +22,29 @@ import {
   ORDERABLE_ITEMS,
   PAYMENT_OPTIONS,
 } from '../data/tribeData';
-import { CartEntry, MenuKind, OrderableMenuItem, OrderVariant, UpiSettings } from '../types';
+import {
+  CartEntry,
+  MenuKind,
+  MenuOverrideEntry,
+  OnlineOrderRecord,
+  OrderableMenuItem,
+  OrderVariant,
+  UpiSettings,
+} from '../types';
 import { DietaryMark } from './DietaryMark';
+
+interface CreateOrderInput {
+  customerName: string;
+  phone: string;
+  address: string;
+  notes: string;
+  memberId?: string | null;
+  items: CartEntry[];
+  subtotal: number;
+  gstAmount: number;
+  billingTotal: number;
+  paymentMethod: 'upi-qr' | 'upi-doorstep' | 'cod';
+}
 
 interface OrderPageProps {
   memberId: string | null;
@@ -31,6 +52,8 @@ interface OrderPageProps {
   memberPhone: string | null;
   isAdmin: boolean;
   upiSettings: UpiSettings | null;
+  menuOverrides?: Record<string, MenuOverrideEntry>;
+  onCreateOrder?: (payload: CreateOrderInput) => Promise<OnlineOrderRecord>;
   onSaveUpiSettings: (settings: UpiSettings) => Promise<void> | void;
   onBackHome: (sectionId?: string) => void;
   onOpenRewards: () => void;
@@ -42,6 +65,8 @@ export function OrderPage({
   memberPhone,
   isAdmin,
   upiSettings,
+  menuOverrides = {},
+  onCreateOrder,
   onSaveUpiSettings,
   onBackHome,
   onOpenRewards,
@@ -61,6 +86,8 @@ export function OrderPage({
   const [formError, setFormError] = useState('');
   const [copiedBill, setCopiedBill] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [lastOrderCode, setLastOrderCode] = useState('');
 
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [editingUpi, setEditingUpi] = useState(false);
@@ -88,9 +115,26 @@ export function OrderPage({
 
   const filterGroups = menuKind === 'food' ? FOOD_FILTER_GROUPS : BEVERAGE_FILTER_GROUPS;
 
+  const liveOrderableItems = useMemo(() => {
+    return ORDERABLE_ITEMS.map((item) => {
+      const override = menuOverrides[item.id];
+      if (!override) return item;
+      const updatedVariants = item.variants.map((variant) => {
+        const overriddenPrice = override.variantPrices?.[variant.key];
+        return typeof overriddenPrice === 'number' && overriddenPrice > 0
+          ? { ...variant, price: overriddenPrice }
+          : variant;
+      });
+      return {
+        ...item,
+        variants: updatedVariants,
+      };
+    });
+  }, [menuOverrides]);
+
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return ORDERABLE_ITEMS.filter((item) => {
+    return liveOrderableItems.filter((item) => {
       if (item.menuKind !== menuKind) return false;
       if (categoryFilter !== 'All' && item.filterGroup !== categoryFilter) return false;
       if (!q) return true;
@@ -100,7 +144,7 @@ export function OrderPage({
         (item.note && item.note.toLowerCase().includes(q))
       );
     });
-  }, [menuKind, categoryFilter, search]);
+  }, [liveOrderableItems, menuKind, categoryFilter, search]);
 
   const getActiveVariant = (item: OrderableMenuItem): OrderVariant => {
     const chosenKey = selectedVariants[item.id];
@@ -108,8 +152,10 @@ export function OrderPage({
   };
 
   const addItem = (item: OrderableMenuItem) => {
+    if (menuOverrides[item.id]?.available === false) return;
     const variant = getActiveVariant(item);
     setFormError('');
+    setLastOrderCode('');
     setCart((prev) => {
       const existing = prev[variant.key];
       const nextQty = (existing?.quantity || 0) + 1;
@@ -432,13 +478,24 @@ export function OrderPage({
               filteredItems.map((item) => {
                 const activeVariant = getActiveVariant(item);
                 const qty = cart[activeVariant.key]?.quantity || 0;
+                const isUnavailable = menuOverrides[item.id]?.available === false;
 
                 return (
-                  <div key={item.id} className="py-3.5 flex items-start justify-between gap-3">
+                  <div
+                    key={item.id}
+                    className={`py-3.5 flex items-start justify-between gap-3 ${
+                      isUnavailable ? 'opacity-60' : ''
+                    }`}
+                  >
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <DietaryMark type={item.dietary} />
                         <span className="text-sm font-medium text-[#141413]">{item.name}</span>
+                        {isUnavailable && (
+                          <span className="text-[11px] font-medium text-red-700">
+                            Out of Stock
+                          </span>
+                        )}
                       </div>
 
                       <div className="text-xs text-zinc-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -460,16 +517,19 @@ export function OrderPage({
                               <button
                                 key={variant.key}
                                 type="button"
+                                disabled={isUnavailable}
                                 onClick={() =>
                                   setSelectedVariants((prev) => ({
                                     ...prev,
                                     [item.id]: variant.key,
                                   }))
                                 }
-                                className={`px-2 py-1 text-[11px] font-medium rounded-sm border cursor-pointer tabular-nums whitespace-nowrap ${
-                                  isSelected
-                                    ? 'bg-[#141413] border-[#141413] text-white'
-                                    : 'bg-[#F8F8F6] border-zinc-300 text-zinc-700 hover:border-zinc-500'
+                                className={`px-2 py-1 text-[11px] font-medium rounded-sm border tabular-nums whitespace-nowrap ${
+                                  isUnavailable
+                                    ? 'cursor-not-allowed bg-zinc-100 border-zinc-200 text-zinc-500'
+                                    : isSelected
+                                      ? 'cursor-pointer bg-[#141413] border-[#141413] text-white'
+                                      : 'cursor-pointer bg-[#F8F8F6] border-zinc-300 text-zinc-700 hover:border-zinc-500'
                                 }`}
                               >
                                 {variant.label} ₹{variant.price}
@@ -486,7 +546,11 @@ export function OrderPage({
                         ₹{activeVariant.price}
                       </span>
 
-                      {qty === 0 ? (
+                      {isUnavailable ? (
+                        <span className="px-2 py-1 text-[11px] font-medium text-zinc-500 border border-zinc-200 rounded-md">
+                          Sold Out
+                        </span>
+                      ) : qty === 0 ? (
                         <button
                           type="button"
                           onClick={() => addItem(item)}
@@ -879,9 +943,16 @@ export function OrderPage({
             </p>
           )}
 
+          {lastOrderCode && (
+            <div className="bg-[#F3EFEA] border border-[#523018]/30 rounded-md px-3.5 py-2.5 text-xs text-[#523018] font-medium">
+              Order recorded in cafe counter queue (<span className="font-mono">{lastOrderCode}</span>).
+            </div>
+          )}
+
           <div className="space-y-2.5 pt-1">
             <button
               type="button"
+              disabled={savingOrder}
               onClick={() => {
                 if (!validateOrder()) return;
                 const url = `https://wa.me/${CAFE_INFO.whatsappNumber}?text=${encodeURIComponent(
@@ -892,11 +963,36 @@ export function OrderPage({
                 anchor.target = '_blank';
                 anchor.rel = 'noopener noreferrer';
                 anchor.click();
+
+                if (onCreateOrder) {
+                  setSavingOrder(true);
+                  void onCreateOrder({
+                    customerName: fullName.trim(),
+                    phone: phone.trim(),
+                    address: address.trim(),
+                    notes: notes.trim(),
+                    memberId: memberId && linkMemberPass ? memberId : undefined,
+                    items: cartEntries,
+                    subtotal,
+                    gstAmount,
+                    billingTotal,
+                    paymentMethod,
+                  })
+                    .then((saved) => {
+                      setLastOrderCode(saved.orderCode);
+                    })
+                    .catch((err) => {
+                      console.error('Failed to record order in Firestore:', err);
+                    })
+                    .finally(() => {
+                      setSavingOrder(false);
+                    });
+                }
               }}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] bg-[#523018] hover:bg-[#3F2412] text-white text-sm font-medium rounded-md transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] bg-[#523018] hover:bg-[#3F2412] disabled:opacity-60 text-white text-sm font-medium rounded-md transition-colors cursor-pointer"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />
-              Send Order &amp; Address on WhatsApp
+              {savingOrder ? 'Recording Order...' : 'Send Order & Address on WhatsApp'}
             </button>
 
             <div className="grid grid-cols-2 gap-2.5">

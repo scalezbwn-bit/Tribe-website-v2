@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 264" width="520" height="264" role="img" aria-label="Banana Logo Full">
-  <path d="M100 210 C180 220, 360 170, 440 90 C455 75, 445 55, 430 50 C415 45, 400 60, 385 80 C310 160, 180 190, 100 195 C80 196, 75 212, 90 215 C95 217, 98 217, 100 210 Z" fill="#FACC15" />
-  <path d="M430 50 C438 35, 445 20, 452 5 C459 -10, 475 -5, 478 10 C482 25, 470 45, 455 48 Z" fill="#3F6212" />
-  <text x="110" y="250" font-family="system-ui, sans-serif" font-weight="700" font-size="32" fill="#141413">THE BANANA</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 264" width="520" height="264" role="img" aria-label="The Tribe Logo Full">
+  <rect width="520" height="264" fill="#0B0B0A" rx="16" />
+  <text x="260" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="700" font-size="68" letter-spacing="10" fill="#FFFFFF">THE TR!BE</text>
+  <text x="260" y="182" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="500" font-size="18" letter-spacing="6" fill="#C48341">EAT. VIBE. BELONG.</text>
 </svg>

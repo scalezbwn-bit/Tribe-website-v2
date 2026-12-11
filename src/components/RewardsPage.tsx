@@ -8,17 +8,26 @@ import {
   Link2,
   LogOut,
   Mail,
+  MessageSquarePlus,
   PlusCircle,
   Search,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import {
   calculateTokensForBill,
   getTierDetails,
   REWARD_CATALOG,
 } from '../data/tribeData';
-import { MemberPass, TokenTransaction, UpiSettings } from '../types';
-import { PWAInstallButton } from './PWAInstallButton';
+import { CustomerTestimonial, MemberPass, TokenTransaction, UpiSettings } from '../types';
+
+export interface FeedbackSubmissionInput {
+  guestContext: string;
+  category: 'dining' | 'beverages' | 'ambience';
+  orderedItem: string;
+  rating: number;
+  quote: string;
+}
 
 interface RewardsPageProps {
   authReady: boolean;
@@ -34,7 +43,6 @@ interface RewardsPageProps {
   linkNotice: string;
   linkError: string;
   onGoogleSignIn: () => Promise<void>;
-  onAppleSignIn: () => Promise<void>;
   onLinkGoogle: () => Promise<void>;
   onResendPassEmail: () => Promise<void>;
   onUpdateProfile: (displayName: string, phone: string) => Promise<void>;
@@ -43,8 +51,10 @@ interface RewardsPageProps {
   onCreditBill: (targetUid: string, billAmount: number, note: string) => Promise<number>;
   onAwardBonus: (targetUid: string, tokens: number, note: string) => Promise<void>;
   onSaveUpiSettings: (settings: UpiSettings) => Promise<void>;
+  onSubmitFeedback: (input: FeedbackSubmissionInput) => Promise<CustomerTestimonial>;
   onOpenMerchandise: () => void;
   onOpenOrderOnline: () => void;
+  onOpenAdmin?: () => void;
   onBackHome: (sectionId?: string) => void;
 }
 
@@ -74,7 +84,6 @@ export function RewardsPage({
   linkNotice,
   linkError,
   onGoogleSignIn,
-  onAppleSignIn,
   onLinkGoogle,
   onResendPassEmail,
   onUpdateProfile,
@@ -83,12 +92,14 @@ export function RewardsPage({
   onCreditBill,
   onAwardBonus,
   onSaveUpiSettings,
+  onSubmitFeedback,
   onOpenMerchandise,
   onOpenOrderOnline,
+  onOpenAdmin,
   onBackHome,
 }: RewardsPageProps) {
   const [workspaceTab, setWorkspaceTab] = useState<'wallet' | 'staff'>('wallet');
-  const [signingProvider, setSigningProvider] = useState<'google' | 'apple' | null>(null);
+  const [signingProvider, setSigningProvider] = useState<'google' | null>(null);
   const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [passQrDataUrl, setPassQrDataUrl] = useState('');
 
@@ -100,14 +111,24 @@ export function RewardsPage({
   const [profileNotice, setProfileNotice] = useState('');
   const [copiedId, setCopiedId] = useState(false);
 
+  // Member feedback submission state (+5 tokens per feedback)
+  const [fbCategory, setFbCategory] = useState<'dining' | 'beverages' | 'ambience'>('dining');
+  const [fbRating, setFbRating] = useState<number>(5);
+  const [fbOrderedItem, setFbOrderedItem] = useState('');
+  const [fbContext, setFbContext] = useState('');
+  const [fbQuote, setFbQuote] = useState('');
+  const [fbBusy, setFbBusy] = useState(false);
+  const [fbNotice, setFbNotice] = useState('');
+  const [fbError, setFbError] = useState('');
+
   // Staff console state (admin only)
   const [lookupInput, setLookupInput] = useState('');
   const [lookupBusy, setLookupBusy] = useState(false);
   const [staffTargetPass, setStaffTargetPass] = useState<MemberPass | null>(null);
-  const [billAmount, setBillAmount] = useState('450');
+  const [billAmount, setBillAmount] = useState('500');
   const [billRef, setBillRef] = useState('Dine-In Counter Bill');
-  const [bonusTokens, setBonusTokens] = useState('25');
-  const [bonusNote, setBonusNote] = useState('Evening Acoustic Guest Bonus');
+  const [bonusTokens, setBonusTokens] = useState('5');
+  const [bonusNote, setBonusNote] = useState('Customer Visit Feedback (+5 Tokens)');
   const [upiId, setUpiId] = useState(upiSettings?.upiId || '');
   const [payeeName, setPayeeName] = useState(upiSettings?.payeeName || 'The Tribe');
   const [staffStatus, setStaffStatus] = useState('');
@@ -208,6 +229,15 @@ export function RewardsPage({
             >
               Counter Staff Console
             </button>
+            {onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="px-3.5 py-1.5 text-xs font-medium rounded-md text-[#523018] hover:bg-white transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Full Admin Panel →
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -216,16 +246,16 @@ export function RewardsPage({
         <div className="text-xs text-zinc-500 flex flex-wrap items-center gap-2">
           <span>The Tribe</span>
           <span aria-hidden="true">·</span>
-          <span>10 TR!BE Tokens per ₹100 Spent</span>
+          <span>20 TR!BE Tokens per ₹500 Spent (₹500+)</span>
           <span aria-hidden="true">·</span>
-          <span>Redeemable for Official Merchandise</span>
+          <span>5 Tokens per Feedback</span>
         </div>
         <h1 className="font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-[1.1] tracking-tight text-[#141413] text-balance">
           Tribe Reward Tokens
         </h1>
         <p className="text-base text-zinc-600 leading-relaxed">
-          Sign in with your Gmail (Google) or Apple account to unlock your permanent TR!BE Pass and
-          collect tokens at Sundaram Building or on online orders toward free upcoming TR!BE
+          Sign in with your Gmail (Google) account to unlock your permanent TR!BE Pass and collect
+          tokens at Sundaram Building, via feedback, or on ₹500+ bills toward free upcoming TR!BE
           merchandise.
         </p>
       </div>
@@ -247,15 +277,15 @@ export function RewardsPage({
           <div className="bg-white border border-zinc-200 rounded-xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-6 space-y-3">
               <div className="text-xs text-zinc-500">
-                Tribe Membership · 50 Token Welcome Bonus
+                Tribe Membership · 10 Token Welcome Bonus
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413] text-balance">
                 Become a Tribe Member
               </h2>
               <p className="text-sm text-zinc-600 leading-relaxed max-w-xl">
-                To become a member, sign in with your Gmail (Google) or Apple account. Your personal
-                Tribe Pass ID and +50 welcome tokens are issued immediately and emailed directly to
-                you from The Tribe.
+                To become a member, sign in with your Gmail (Google) account. Your personal Tribe
+                Pass ID and +10 welcome tokens are issued immediately and emailed directly to you
+                from The Tribe.
               </p>
             </div>
 
@@ -271,58 +301,32 @@ export function RewardsPage({
                     setSigningProvider(null);
                   }
                 }}
-                className="w-full inline-flex items-center justify-center gap-3 px-6 py-3.5 min-h-[48px] bg-white border border-zinc-300 hover:border-[#141413] disabled:opacity-60 text-[#141413] text-sm font-medium rounded-md transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-3 px-6 py-3.5 min-h-[48px] bg-[#523018] hover:bg-[#3F2412] disabled:opacity-60 text-white text-sm font-medium rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#523018] focus-visible:ring-offset-2"
               >
-                <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  />
-                </svg>
+                <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                    />
+                  </svg>
+                </span>
                 <span>
                   {signingProvider === 'google'
                     ? 'Signing in with Google...'
                     : 'Continue with Gmail (Google)'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={signingProvider !== null}
-                onClick={async () => {
-                  setSigningProvider('apple');
-                  try {
-                    await onAppleSignIn();
-                  } finally {
-                    setSigningProvider(null);
-                  }
-                }}
-                className="w-full inline-flex items-center justify-center gap-3 px-6 py-3.5 min-h-[48px] bg-[#141413] hover:bg-zinc-800 disabled:opacity-60 text-white text-sm font-medium rounded-md transition-colors cursor-pointer"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="w-4 h-4 shrink-0"
-                  aria-hidden="true"
-                >
-                  <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
-                </svg>
-                <span>
-                  {signingProvider === 'apple'
-                    ? 'Signing in with Apple...'
-                    : 'Continue with Apple'}
                 </span>
               </button>
 
@@ -333,7 +337,7 @@ export function RewardsPage({
               )}
 
               <p className="text-xs text-zinc-500 leading-relaxed pt-1">
-                Issues a permanent TR!BE Pass ID (+50 welcome tokens) and emails your pass to your
+                Issues a permanent TR!BE Pass ID (+10 welcome tokens) and emails your pass to your
                 signed-in email. The rest of the website stays open without signing in.
               </p>
             </div>
@@ -581,47 +585,41 @@ export function RewardsPage({
                     </button>
                   </div>
 
-                  {/* Multi-Phone Google Link & Home Screen Install */}
-                  <div className="pt-3 mt-2 border-t border-zinc-200 space-y-2.5">
-                    {!hasGoogleLinked && (
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs text-zinc-500">Multi-Phone Sign-In</span>
-                          <button
-                            type="button"
-                            disabled={linkingGoogle}
-                            onClick={async () => {
-                              setLinkingGoogle(true);
-                              try {
-                                await onLinkGoogle();
-                              } finally {
-                                setLinkingGoogle(false);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] border border-zinc-300 bg-white hover:border-[#141413] disabled:opacity-60 text-xs font-medium text-[#141413] rounded-md transition-colors cursor-pointer"
-                          >
-                            <Link2 className="w-3.5 h-3.5 text-[#523018]" aria-hidden="true" />
-                            {linkingGoogle ? 'Linking Google...' : 'Link Google Account'}
-                          </button>
-                        </div>
-
-                        {linkNotice && (
-                          <p className="text-xs font-medium text-[#523018] leading-relaxed">
-                            {linkNotice}
-                          </p>
-                        )}
-                        {linkError && (
-                          <p role="alert" className="text-xs font-medium text-red-700 leading-relaxed">
-                            {linkError}
-                          </p>
-                        )}
+                  {/* Multi-Phone Google Link */}
+                  {!hasGoogleLinked && (
+                    <div className="pt-3 mt-2 border-t border-zinc-200 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-zinc-500">Multi-Phone Sign-In</span>
+                        <button
+                          type="button"
+                          disabled={linkingGoogle}
+                          onClick={async () => {
+                            setLinkingGoogle(true);
+                            try {
+                              await onLinkGoogle();
+                            } finally {
+                              setLinkingGoogle(false);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] border border-zinc-300 bg-white hover:border-[#141413] disabled:opacity-60 text-xs font-medium text-[#141413] rounded-md transition-colors cursor-pointer"
+                        >
+                          <Link2 className="w-3.5 h-3.5 text-[#523018]" aria-hidden="true" />
+                          {linkingGoogle ? 'Linking Google...' : 'Link Google Account'}
+                        </button>
                       </div>
-                    )}
 
-                    <div>
-                      <PWAInstallButton variant="card" />
+                      {linkNotice && (
+                        <p className="text-xs font-medium text-[#523018] leading-relaxed">
+                          {linkNotice}
+                        </p>
+                      )}
+                      {linkError && (
+                        <p role="alert" className="text-xs font-medium text-red-700 leading-relaxed">
+                          {linkError}
+                        </p>
+                      )}
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
             </div>
@@ -638,11 +636,11 @@ export function RewardsPage({
                 <span className="font-mono font-semibold text-[#141413]">
                   {memberPass.memberId}
                 </span>
-                ) at our counter after your meal. Staff will credit{' '}
+                ) at our counter on bills of ₹500 or above. Staff will credit{' '}
                 <span className="font-semibold text-[#141413] tabular-nums">
-                  10 Tokens per ₹100
+                  20 Tokens per ₹500 spent
                 </span>{' '}
-                straight to your account.
+                (e.g., +20 at ₹500, +40 at ₹1,000) straight to your account.
               </p>
             </div>
 
@@ -654,7 +652,7 @@ export function RewardsPage({
                 </h2>
                 <p className="text-sm text-zinc-600 leading-relaxed">
                   When ordering online or by phone, your Tribe Pass ID attaches automatically so
-                  counter staff can credit your delivery bill tokens.
+                  counter staff can credit +20 tokens for every ₹500 spent on ₹500+ delivery bills.
                 </p>
               </div>
               <button
@@ -667,6 +665,191 @@ export function RewardsPage({
               </button>
             </div>
           </div>
+
+          {/* 03. Leave Visit Feedback (+5 Tokens per feedback) */}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setFbError('');
+              setFbNotice('');
+              if (fbQuote.trim().length < 10) {
+                setFbError('Please write at least 10 characters about your visit.');
+                return;
+              }
+              setFbBusy(true);
+              try {
+                await onSubmitFeedback({
+                  guestContext: fbContext.trim() || 'Sundaram Building · Tribe Member',
+                  category: fbCategory,
+                  orderedItem: fbOrderedItem.trim() || 'Cafe Visit at Sundaram Building',
+                  rating: fbRating,
+                  quote: fbQuote.trim(),
+                });
+                setFbQuote('');
+                setFbOrderedItem('');
+                setFbContext('');
+                setFbNotice(
+                  'Thank you! Your review is live on the Home page and +5 TR!BE Tokens were added to your pass.'
+                );
+              } catch (err) {
+                setFbError(
+                  err instanceof Error ? err.message : 'Could not submit feedback right now.'
+                );
+              } finally {
+                setFbBusy(false);
+              }
+            }}
+            className="bg-white border border-zinc-200 rounded-xl p-6 sm:p-8 space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-200 pb-4">
+              <div className="space-y-1">
+                <div className="text-xs text-zinc-500">
+                  03. Every Feedback Earns +5 TR!BE Tokens
+                </div>
+                <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#141413]">
+                  Share Your Sundaram Building Feedback
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[#523018] tabular-nums shrink-0">
+                <MessageSquarePlus className="w-4 h-4" aria-hidden="true" />
+                +5 Tokens / Feedback
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label
+                  htmlFor="rewards-fb-category"
+                  className="block text-xs font-semibold text-[#141413] mb-1.5"
+                >
+                  Experience Area
+                </label>
+                <select
+                  id="rewards-fb-category"
+                  value={fbCategory}
+                  onChange={(e) =>
+                    setFbCategory(e.target.value as 'dining' | 'beverages' | 'ambience')
+                  }
+                  className="w-full px-3 py-2.5 min-h-[44px] text-sm bg-[#F8F8F6] border border-zinc-300 rounded-md focus:border-[#523018] focus:outline-none"
+                >
+                  <option value="dining">Food &amp; Kitchen</option>
+                  <option value="beverages">Coffee &amp; Bar</option>
+                  <option value="ambience">Lounge &amp; Vibe</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="rewards-fb-item"
+                  className="block text-xs font-semibold text-[#141413] mb-1.5"
+                >
+                  Dish or Drink Tried
+                </label>
+                <input
+                  id="rewards-fb-item"
+                  type="text"
+                  maxLength={100}
+                  value={fbOrderedItem}
+                  onChange={(e) => setFbOrderedItem(e.target.value)}
+                  placeholder="e.g. Penne Alfredo & Cappuccino"
+                  className="w-full px-3 py-2.5 min-h-[44px] text-sm bg-[#F8F8F6] border border-zinc-300 rounded-md focus:border-[#523018] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <span className="block text-xs font-semibold text-[#141413] mb-1.5">
+                  Star Rating
+                </span>
+                <div className="flex items-center gap-1.5 min-h-[44px]">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setFbRating(star)}
+                      aria-label={`Rate ${star} out of 5 stars`}
+                      className="p-1.5 rounded-md hover:bg-zinc-100 transition-colors cursor-pointer"
+                    >
+                      <Star
+                        className={`w-5 h-5 ${
+                          star <= fbRating
+                            ? 'fill-[#C48341] text-[#C48341]'
+                            : 'fill-transparent text-zinc-300'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                  <span className="font-mono text-xs font-medium text-zinc-600 tabular-nums ml-1">
+                    {fbRating}.0 / 5.0
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="md:col-span-2">
+                <label
+                  htmlFor="rewards-fb-quote"
+                  className="block text-xs font-semibold text-[#141413] mb-1.5"
+                >
+                  Your Feedback
+                </label>
+                <textarea
+                  id="rewards-fb-quote"
+                  rows={2}
+                  maxLength={500}
+                  value={fbQuote}
+                  onChange={(e) => setFbQuote(e.target.value)}
+                  placeholder="Tell fellow Bardhaman guests how the food, coffee, or seating felt at Sundaram Building..."
+                  className="w-full px-3 py-2.5 text-sm bg-[#F8F8F6] border border-zinc-300 rounded-md focus:border-[#523018] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="rewards-fb-context"
+                  className="block text-xs font-semibold text-[#141413] mb-1.5"
+                >
+                  Area / Visit Type (Optional)
+                </label>
+                <input
+                  id="rewards-fb-context"
+                  type="text"
+                  maxLength={80}
+                  value={fbContext}
+                  onChange={(e) => setFbContext(e.target.value)}
+                  placeholder="e.g. Birhata More · Evening Visit"
+                  className="w-full px-3 py-2.5 min-h-[44px] text-sm bg-[#F8F8F6] border border-zinc-300 rounded-md focus:border-[#523018] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {fbNotice && (
+              <div className="bg-[#F3EFEA] border border-[#523018]/30 rounded-md px-3.5 py-2.5 text-xs font-medium text-[#523018]">
+                {fbNotice}
+              </div>
+            )}
+            {fbError && (
+              <div
+                role="alert"
+                className="bg-[#FDF3F2] border border-red-200 rounded-md px-3.5 py-2.5 text-xs font-medium text-red-700"
+              >
+                {fbError}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span className="text-xs text-zinc-500">
+                Posted under {memberPass.displayName} on the Home page testimonials grid.
+              </span>
+              <button
+                type="submit"
+                disabled={fbBusy}
+                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-[#523018] hover:bg-[#3F2412] disabled:opacity-60 text-white text-sm font-medium rounded-md transition-colors cursor-pointer"
+              >
+                {fbBusy ? 'Submitting...' : 'Submit Feedback (+5 Tokens)'}
+              </button>
+            </div>
+          </form>
 
           <MerchRewardsCatalog
             currentBalance={memberPass.balance}
@@ -823,7 +1006,9 @@ export function RewardsPage({
                 const amt = Number(billAmount);
                 const tokens = calculateTokensForBill(amt);
                 if (!Number.isFinite(amt) || tokens <= 0) {
-                  setStaffError('Enter a valid bill amount of at least ₹10.');
+                  setStaffError(
+                    'Bill amount must be ₹500 or above to earn 20 TR!BE Tokens (20 tokens per ₹500 spent).'
+                  );
                   return;
                 }
                 setStaffBusy(true);
@@ -855,11 +1040,13 @@ export function RewardsPage({
               }}
               className="bg-white border border-zinc-200 rounded-xl p-6 space-y-4"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-xl font-semibold text-[#141413]">
                   Credit Tokens from Cafe Bill
                 </h3>
-                <span className="text-xs font-mono text-zinc-500">10 Tokens / ₹100</span>
+                <span className="text-xs font-mono text-zinc-500 tabular-nums">
+                  20 Tokens / ₹500 (₹500+)
+                </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
@@ -872,7 +1059,7 @@ export function RewardsPage({
                   <input
                     id="staff-bill-amt"
                     type="number"
-                    min={10}
+                    min={100}
                     value={billAmount}
                     onChange={(e) => setBillAmount(e.target.value)}
                     className="w-full px-3 py-2.5 min-h-[44px] text-sm bg-[#F8F8F6] border border-zinc-300 rounded-md focus:border-[#523018] focus:outline-none tabular-nums"
@@ -896,7 +1083,9 @@ export function RewardsPage({
               </div>
               <div className="flex items-center justify-between gap-4">
                 <span className="text-xs text-zinc-600 tabular-nums">
-                  Preview: +{calculateTokensForBill(Number(billAmount))} TR!BE Tokens
+                  {calculateTokensForBill(Number(billAmount)) > 0
+                    ? `Preview: +${calculateTokensForBill(Number(billAmount))} TR!BE Tokens`
+                    : 'Below ₹500: 0 Tokens (20 tokens per ₹500 spent)'}
                 </span>
                 <button
                   type="submit"

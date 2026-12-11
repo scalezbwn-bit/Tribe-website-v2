@@ -6,21 +6,27 @@ import {
   CAFE_INFO,
   FOOD_FILTER_GROUPS,
   FOOD_MENU,
+  getMenuItemId,
+  ORDERABLE_ITEMS,
 } from '../data/tribeData';
-import { MenuKind } from '../types';
+import { MenuKind, MenuOverrideEntry } from '../types';
 import { DietaryMark } from './DietaryMark';
 import { ResilientImage } from './ResilientImage';
 
 interface MenuPageProps {
   menuKind: MenuKind;
+  menuOverrides?: Record<string, MenuOverrideEntry>;
   onSwitchMenuKind: (kind: MenuKind) => void;
   onBackHome: (sectionId?: string) => void;
   onOpenOrderOnline: () => void;
   onOpenReserve: () => void;
 }
 
+const ORDERABLE_BY_ID = new Map(ORDERABLE_ITEMS.map((item) => [item.id, item]));
+
 export function MenuPage({
   menuKind,
+  menuOverrides = {},
   onSwitchMenuKind,
   onBackHome,
   onOpenOrderOnline,
@@ -303,27 +309,53 @@ export function MenuPage({
                         </div>
                       )}
                       <ul className="divide-y divide-zinc-100">
-                        {sub.items.map((item) => (
-                          <li
-                            key={`${group.id}-${item.name}`}
-                            className="py-2.5 flex items-baseline justify-between gap-4"
-                          >
-                            <div className="space-y-0.5 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <DietaryMark type={item.dietary} />
-                                <span className="text-sm font-medium text-[#141413]">
-                                  {item.name}
-                                </span>
+                        {sub.items.map((item) => {
+                          const itemId = getMenuItemId(menuKind, group.id, item.name);
+                          const override = menuOverrides[itemId];
+                          const isUnavailable = override?.available === false;
+                          const orderable = ORDERABLE_BY_ID.get(itemId);
+                          let displayPrice = override?.customPriceText || item.price;
+                          if (!override?.customPriceText && override?.variantPrices && orderable) {
+                            displayPrice = orderable.variants
+                              .map((v) => override.variantPrices?.[v.key] ?? v.price)
+                              .join(' / ');
+                          }
+
+                          return (
+                            <li
+                              key={`${group.id}-${item.name}`}
+                              className={`py-2.5 flex items-baseline justify-between gap-4 ${
+                                isUnavailable ? 'opacity-60' : ''
+                              }`}
+                            >
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <DietaryMark type={item.dietary} />
+                                  <span
+                                    className={`text-sm font-medium ${
+                                      isUnavailable
+                                        ? 'line-through text-zinc-500'
+                                        : 'text-[#141413]'
+                                    }`}
+                                  >
+                                    {item.name}
+                                  </span>
+                                  {isUnavailable && (
+                                    <span className="text-[11px] font-medium text-red-700">
+                                      Out of Stock
+                                    </span>
+                                  )}
+                                </div>
+                                {item.note && (
+                                  <p className="text-xs text-zinc-500 leading-relaxed">{item.note}</p>
+                                )}
                               </div>
-                              {item.note && (
-                                <p className="text-xs text-zinc-500 leading-relaxed">{item.note}</p>
-                              )}
-                            </div>
-                            <span className="text-sm font-semibold text-[#141413] tabular-nums shrink-0">
-                              ₹{item.price}
-                            </span>
-                          </li>
-                        ))}
+                              <span className="text-sm font-semibold text-[#141413] tabular-nums shrink-0">
+                                ₹{displayPrice}
+                              </span>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   ))}
@@ -347,24 +379,60 @@ export function MenuPage({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
-                      {group.matrixRows.map((row) => (
-                        <tr key={`${group.id}-${row.name}`}>
-                          <td className="py-2.5 pr-4">
-                            <div className="flex items-center gap-2">
-                              <DietaryMark type={row.dietary} />
-                              <span className="text-sm font-medium text-[#141413]">{row.name}</span>
-                            </div>
-                          </td>
-                          {row.prices.map((price, idx) => (
-                            <td
-                              key={`${row.name}-${idx}`}
-                              className="py-2.5 px-2 text-right text-sm font-semibold text-[#141413] tabular-nums whitespace-nowrap"
-                            >
-                              {price === null ? '-' : `₹${price}`}
+                      {group.matrixRows.map((row) => {
+                        const itemId = getMenuItemId(menuKind, group.id, row.name);
+                        const override = menuOverrides[itemId];
+                        const isUnavailable = override?.available === false;
+                        const orderable = ORDERABLE_BY_ID.get(itemId);
+
+                        return (
+                          <tr
+                            key={`${group.id}-${row.name}`}
+                            className={isUnavailable ? 'opacity-60' : ''}
+                          >
+                            <td className="py-2.5 pr-4">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <DietaryMark type={row.dietary} />
+                                <span
+                                  className={`text-sm font-medium ${
+                                    isUnavailable
+                                      ? 'line-through text-zinc-500'
+                                      : 'text-[#141413]'
+                                  }`}
+                                >
+                                  {row.name}
+                                </span>
+                                {isUnavailable && (
+                                  <span className="text-[11px] font-medium text-red-700">
+                                    Out of Stock
+                                  </span>
+                                )}
+                              </div>
                             </td>
-                          ))}
-                        </tr>
-                      ))}
+                            {row.prices.map((price, idx) => {
+                              const colLabel = group.columns?.[idx] || '';
+                              const matchingVariant = orderable?.variants.find(
+                                (v) => v.label === colLabel
+                              );
+                              const overriddenPrice =
+                                matchingVariant && override?.variantPrices
+                                  ? override.variantPrices[matchingVariant.key]
+                                  : undefined;
+                              const resolvedPrice =
+                                typeof overriddenPrice === 'number' ? overriddenPrice : price;
+
+                              return (
+                                <td
+                                  key={`${row.name}-${idx}`}
+                                  className="py-2.5 px-2 text-right text-sm font-semibold text-[#141413] tabular-nums whitespace-nowrap"
+                                >
+                                  {resolvedPrice === null ? '-' : `₹${resolvedPrice}`}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

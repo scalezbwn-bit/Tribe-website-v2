@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { BRAND_LOGO_HEADER } from '../data/tribeData';
 import { MemberPass, PageId } from '../types';
-import { PWAInstallButton } from './PWAInstallButton';
 import { ResilientImage } from './ResilientImage';
 
 interface NavLinkItem {
@@ -25,10 +24,11 @@ const NAV_LINKS: NavLinkItem[] = [
 interface HeaderProps {
   activePage: PageId;
   memberPass: MemberPass | null;
+  isAdmin?: boolean;
   onNavigate: (page: PageId, sectionId?: string) => void;
 }
 
-export function Header({ activePage, memberPass, onNavigate }: HeaderProps) {
+export function Header({ activePage, memberPass, isAdmin = false, onNavigate }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNav = (page: PageId, sectionId?: string) => {
@@ -74,11 +74,20 @@ export function Header({ activePage, memberPass, onNavigate }: HeaderProps) {
               </button>
             );
           })}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => handleNav('admin')}
+              className={`hover:text-[#141413] underline-offset-4 hover:underline transition-colors duration-150 whitespace-nowrap shrink-0 py-2 cursor-pointer ${
+                activePage === 'admin' ? 'text-[#523018] font-semibold underline' : 'text-[#523018]'
+              }`}
+            >
+              Admin
+            </button>
+          )}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <PWAInstallButton variant="header" />
-
+        <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={() => handleNav('rewards')}
@@ -121,6 +130,17 @@ export function Header({ activePage, memberPass, onNavigate }: HeaderProps) {
               </button>
             );
           })}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => handleNav('admin')}
+              className={`text-left px-2 py-3 text-sm font-medium border-b border-zinc-200/70 last:border-b-0 cursor-pointer ${
+                activePage === 'admin' ? 'text-[#523018] font-semibold' : 'text-[#523018]'
+              }`}
+            >
+              Admin Dashboard
+            </button>
+          )}
         </nav>
       )}
     </header>

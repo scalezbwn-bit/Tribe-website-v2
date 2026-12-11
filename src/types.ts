@@ -7,6 +7,7 @@ export type PageId =
   | 'order'
   | 'merchandise'
   | 'about'
+  | 'admin'
   | 'privacy'
   | 'terms';
 
@@ -152,4 +153,71 @@ export interface RewardTierItem {
   specLabel: string;
   description: string;
   comingSoon: boolean;
+}
+
+export type TestimonialCategory = 'all' | 'dining' | 'beverages' | 'ambience';
+
+export interface CustomerTestimonial {
+  id: string;
+  guestName: string;
+  guestContext: string;
+  rating: number;
+  visitDate: string;
+  orderedItem: string;
+  category: Exclude<TestimonialCategory, 'all'>;
+  categoryLabel: string;
+  quote: string;
+  featured?: boolean;
+}
+
+export type OrderStatus = 'pending' | 'preparing' | 'out_for_delivery' | 'completed' | 'cancelled';
+export type ReservationStatus = 'pending' | 'confirmed' | 'seated' | 'completed' | 'cancelled';
+
+export interface OnlineOrderRecord {
+  id: string;
+  orderCode: string;
+  customerName: string;
+  phone: string;
+  address: string;
+  notes: string;
+  memberId?: string;
+  memberUid?: string;
+  items: CartEntry[];
+  subtotal: number;
+  gstAmount: number;
+  billingTotal: number;
+  paymentMethod: 'upi-qr' | 'upi-doorstep' | 'cod';
+  status: OrderStatus;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface TableReservationRecord {
+  id: string;
+  confirmationCode: string;
+  name: string;
+  email: string;
+  date: string;
+  timeSlot: string;
+  partySize: number;
+  seating: string;
+  memberId?: string;
+  memberUid?: string;
+  status: ReservationStatus;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface MenuOverrideEntry {
+  itemId: string;
+  available: boolean;
+  customPriceText?: string;
+  variantPrices?: Record<string, number>;
+  updatedAtIso: string;
+}
+
+export interface AdminStaffUser {
+  uid: string;
+  email: string;
+  createdAtIso: string;
 }

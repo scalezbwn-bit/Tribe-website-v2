@@ -57,7 +57,7 @@ function buildTribePassEmail(params: {
     '',
     'How to use your Tribe Pass:',
     '- Share your Pass ID at our counter at Sundaram Building, Birhata More, Bardhaman.',
-    '- Earn 10 TR!BE Tokens per Rs. 100 spent on dine-in bills and online orders.',
+    '- Earn 20 TR!BE Tokens for every Rs. 500 spent (on bills Rs. 500+) and 5 Tokens per feedback.',
     '- Redeem collected tokens toward upcoming official TR!BE merchandise.',
     '',
     'Eat. Vibe. Belong.',
@@ -96,7 +96,7 @@ function buildTribePassEmail(params: {
           <p style="margin:0 0 10px;font-size:14px;font-weight:600;color:#141413;">How to collect tokens</p>
           <ul style="margin:0 0 20px;padding-left:18px;font-size:13px;line-height:1.6;color:#52525B;">
             <li>Share your Pass ID at billing when dining at Sundaram Building, Perbirhata.</li>
-            <li>Collect 10 TR!BE Tokens for every Rs. 100 spent toward upcoming official TR!BE merch.</li>
+            <li>Collect 20 TR!BE Tokens for every Rs. 500 spent (on bills Rs. 500+) and 5 Tokens for every visit feedback toward upcoming official TR!BE merch.</li>
           </ul>
           <p style="margin:0;font-size:12px;color:#71717A;border-top:1px solid #E4E4E7;padding-top:16px;">
             The Tribe · Sundaram Building, Birhata More, Sadharghat Road, Alisha, Bardhaman 713103 · +91 82500 31771

@@ -2,6 +2,7 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { Component, ErrorInfo, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { AboutPage } from './components/AboutPage';
+import { AdminPage } from './components/AdminPage';
 import { CookieBanner } from './components/CookieBanner';
 import { EventsPage } from './components/EventsPage';
 import { Footer } from './components/Footer';
@@ -11,7 +12,6 @@ import { PrivacyPage, TermsPage } from './components/LegalPages';
 import { MenuPage } from './components/MenuPage';
 import { MerchandisePage } from './components/MerchandisePage';
 import { OrderPage } from './components/OrderPage';
-import { OfflineIndicator } from './components/PWAInstallButton';
 import { ReservePage } from './components/ReservePage';
 import { RewardsPage } from './components/RewardsPage';
 import {
@@ -19,9 +19,13 @@ import {
   awardMemberBonusInFirestore,
   checkUserIsAdmin,
   consumePendingRedirectEmailFlag,
+  createOnlineOrderInFirestore,
+  createReservationInFirestore,
   creditMemberBillInFirestore,
   db,
   ensureMemberPassForUser,
+  fetchCustomerFeedbackFromFirestore,
+  fetchMenuOverridesFromFirestore,
   fetchUpiSettingsFromFirestore,
   handleFirestoreError,
   linkGoogleAccount,
@@ -32,14 +36,17 @@ import {
   resolveAuthRedirectResult,
   saveUpiSettingsInFirestore,
   sendTribePassEmail,
-  signInWithApple,
   signInWithGoogle,
   signOutMember,
+  submitCustomerFeedbackInFirestore,
   updateMemberProfileInFirestore,
 } from './firebase';
+import { VISITOR_TESTIMONIALS } from './data/tribeData';
 import {
+  CustomerTestimonial,
   MemberPass,
   MenuKind,
+  MenuOverrideEntry,
   PageId,
   TableReservation,
   TokenTransaction,
@@ -59,6 +66,7 @@ function parseHashPage(): PageId {
   if (hash === '#/order') return 'order';
   if (hash === '#/merchandise') return 'merchandise';
   if (hash === '#/about') return 'about';
+  if (hash === '#/admin') return 'admin';
   if (hash === '#/privacy') return 'privacy';
   if (hash === '#/terms') return 'terms';
   return 'home';
@@ -73,16 +81,13 @@ function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
-function formatOAuthError(err: unknown, providerLabel: 'Google' | 'Apple'): string {
+function formatOAuthError(err: unknown, providerLabel: 'Google'): string {
   const code =
     typeof err === 'object' && err !== null && 'code' in err
       ? String((err as { code?: unknown }).code)
       : '';
 
   if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
-    if (providerLabel === 'Apple') {
-      return 'Apple sign-in is not enabled yet in Firebase Authentication. Enable Apple under Firebase Console -> Authentication -> Sign-in method.';
-    }
     return 'Google sign-in is not enabled in Firebase Authentication.';
   }
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -183,6 +188,8 @@ export default function App() {
   const [linkedProviders, setLinkedProviders] = useState<string[]>([]);
   const [linkNotice, setLinkNotice] = useState('');
   const [linkError, setLinkError] = useState('');
+  const [liveFeedback, setLiveFeedback] = useState<CustomerTestimonial[]>([]);
+  const [menuOverrides, setMenuOverrides] = useState<Record<string, MenuOverrideEntry>>({});
   const pendingSignInEmailRef = useRef(false);
 
   useEffect(() => {
@@ -198,7 +205,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Load public merchant UPI QR settings once on boot
+  // Load public merchant UPI QR settings, visitor reviews, & live menu stock overrides on boot
   useEffect(() => {
     let active = true;
     fetchUpiSettingsFromFirestore()
@@ -210,6 +217,27 @@ export default function App() {
       .catch((error) => {
         console.error('Failed to load merchant UPI settings:', error);
       });
+
+    fetchCustomerFeedbackFromFirestore()
+      .then((reviews) => {
+        if (active) {
+          setLiveFeedback(reviews);
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to load visitor feedback:', error);
+      });
+
+    fetchMenuOverridesFromFirestore()
+      .then((overrides) => {
+        if (active) {
+          setMenuOverrides(overrides);
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to load menu stock overrides:', error);
+      });
+
     return () => {
       active = false;
     };
@@ -254,13 +282,13 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       setAuthError('');
+      setIsAdmin(false);
 
       if (!user) {
         pendingSignInEmailRef.current = false;
         consumePendingRedirectEmailFlag();
         setMemberPass(null);
         setTransactions([]);
-        setIsAdmin(false);
         setLinkedProviders([]);
         setLinkNotice('');
         setLinkError('');
@@ -270,6 +298,8 @@ export default function App() {
         return;
       }
 
+      setMemberPass(null);
+      setTransactions([]);
       setLinkedProviders(user.providerData.map((p) => p.providerId));
       if (consumePendingRedirectEmailFlag()) {
         pendingSignInEmailRef.current = true;
@@ -281,6 +311,7 @@ export default function App() {
           ensureMemberPassForUser(user),
           checkUserIsAdmin(user),
         ]);
+        if (!active || auth.currentUser?.uid !== user.uid) return;
         setMemberPass(pass);
         setIsAdmin(adminFlag);
         if (pendingSignInEmailRef.current) {
@@ -288,11 +319,14 @@ export default function App() {
           void triggerPassEmail(pass, false);
         }
       } catch (error) {
+        if (!active || auth.currentUser?.uid !== user.uid) return;
         pendingSignInEmailRef.current = false;
         setAuthError(formatOAuthError(error, 'Google'));
       } finally {
-        setAuthLoading(false);
-        setAuthReady(true);
+        if (active && (!auth.currentUser || auth.currentUser.uid === user.uid)) {
+          setAuthLoading(false);
+          setAuthReady(true);
+        }
       }
     });
 
@@ -305,7 +339,7 @@ export default function App() {
   // Live Firestore sync for authenticated member's Tribe Pass & token ledger
   const uid = currentUser?.uid || null;
   useEffect(() => {
-    if (!authReady || !uid) return;
+    if (!authReady || authLoading || !uid) return;
 
     const memberPath = `members/${uid}`;
     const unsubscribeMember = onSnapshot(
@@ -342,7 +376,7 @@ export default function App() {
       unsubscribeMember();
       unsubscribeTx();
     };
-  }, [authReady, uid]);
+  }, [authReady, authLoading, uid]);
 
   const navigate = useCallback((page: PageId, sectionId?: string) => {
     setActivePage(page);
@@ -367,7 +401,11 @@ export default function App() {
     }
   }, []);
 
-  const handleSaveReservation = (reservation: TableReservation) => {
+  const handleSaveReservation = async (reservation: TableReservation) => {
+    await createReservationInFirestore({
+      ...reservation,
+      memberId: memberPass?.memberId || null,
+    });
     setSavedReservation(reservation);
     try {
       localStorage.setItem(RESERVATION_KEY, JSON.stringify(reservation));
@@ -394,18 +432,6 @@ export default function App() {
     } catch (error) {
       pendingSignInEmailRef.current = false;
       setAuthError(formatOAuthError(error, 'Google'));
-    }
-  };
-
-  const handleAppleSignIn = async () => {
-    setAuthError('');
-    setPassEmailNotice('');
-    pendingSignInEmailRef.current = true;
-    try {
-      await signInWithApple();
-    } catch (error) {
-      pendingSignInEmailRef.current = false;
-      setAuthError(formatOAuthError(error, 'Apple'));
     }
   };
 
@@ -454,6 +480,31 @@ export default function App() {
     setUpiSettings(saved);
   };
 
+  const handleSubmitFeedback = async (input: {
+    guestContext: string;
+    category: 'dining' | 'beverages' | 'ambience';
+    orderedItem: string;
+    rating: number;
+    quote: string;
+  }) => {
+    if (!memberPass) {
+      throw new Error('Please sign in with Google to submit feedback and earn +5 tokens.');
+    }
+    const created = await submitCustomerFeedbackInFirestore({
+      memberPass,
+      ...input,
+    });
+    setLiveFeedback((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+    return created;
+  };
+
+  const combinedTestimonials = [
+    ...liveFeedback,
+    ...VISITOR_TESTIMONIALS.filter(
+      (curated) => !liveFeedback.some((live) => live.id === curated.id)
+    ),
+  ];
+
   const handleAcceptCookies = () => {
     setCookiesAccepted(true);
     try {
@@ -471,12 +522,18 @@ export default function App() {
           cookiesAccepted ? '' : 'pb-14 sm:pb-12'
         }`}
       >
-        <Header activePage={activePage} memberPass={memberPass} onNavigate={navigate} />
+        <Header
+          activePage={activePage}
+          memberPass={memberPass}
+          isAdmin={isAdmin}
+          onNavigate={navigate}
+        />
 
         <main className="flex-1">
           {activePage === 'menu' && (
             <MenuPage
               menuKind={menuKind}
+              menuOverrides={menuOverrides}
               onSwitchMenuKind={(kind) => setMenuKind(kind)}
               onBackHome={(sectionId) => navigate('home', sectionId)}
               onOpenOrderOnline={() => navigate('order')}
@@ -509,7 +566,6 @@ export default function App() {
               linkNotice={linkNotice}
               linkError={linkError}
               onGoogleSignIn={handleGoogleSignIn}
-              onAppleSignIn={handleAppleSignIn}
               onLinkGoogle={handleLinkGoogle}
               onResendPassEmail={handleResendPassEmail}
               onUpdateProfile={handleUpdateProfile}
@@ -518,8 +574,10 @@ export default function App() {
               onCreditBill={handleCreditBill}
               onAwardBonus={handleAwardBonus}
               onSaveUpiSettings={handleSaveUpiSettings}
+              onSubmitFeedback={handleSubmitFeedback}
               onOpenMerchandise={() => navigate('merchandise')}
               onOpenOrderOnline={() => navigate('order')}
+              onOpenAdmin={() => navigate('admin')}
               onBackHome={(sectionId) => navigate('home', sectionId)}
             />
           )}
@@ -535,6 +593,8 @@ export default function App() {
               memberPhone={memberPass?.phone || null}
               isAdmin={isAdmin}
               upiSettings={upiSettings}
+              menuOverrides={menuOverrides}
+              onCreateOrder={createOnlineOrderInFirestore}
               onSaveUpiSettings={handleSaveUpiSettings}
               onBackHome={(sectionId) => navigate('home', sectionId)}
               onOpenRewards={() => navigate('rewards')}
@@ -549,6 +609,39 @@ export default function App() {
             <AboutPage onBackHome={(sectionId) => navigate('home', sectionId)} />
           )}
 
+          {activePage === 'admin' && (
+            <AdminPage
+              authReady={authReady}
+              authLoading={authLoading}
+              authError={authError}
+              isAdmin={isAdmin}
+              currentUserEmail={currentUser?.email || null}
+              memberPass={memberPass}
+              upiSettings={upiSettings}
+              menuOverrides={menuOverrides}
+              liveFeedback={liveFeedback}
+              onGoogleSignIn={handleGoogleSignIn}
+              onSignOut={handleSignOut}
+              onCreditBill={handleCreditBill}
+              onAwardBonus={handleAwardBonus}
+              onSaveUpiSettings={handleSaveUpiSettings}
+              onMenuOverrideSaved={(entry) =>
+                setMenuOverrides((prev) => ({ ...prev, [entry.itemId]: entry }))
+              }
+              onMenuOverrideRemoved={(itemId) =>
+                setMenuOverrides((prev) => {
+                  const next = { ...prev };
+                  delete next[itemId];
+                  return next;
+                })
+              }
+              onFeedbackRemoved={(feedbackId) =>
+                setLiveFeedback((prev) => prev.filter((item) => item.id !== feedbackId))
+              }
+              onNavigate={navigate}
+            />
+          )}
+
           {activePage === 'privacy' && (
             <PrivacyPage onBackHome={(sectionId) => navigate('home', sectionId)} />
           )}
@@ -557,7 +650,14 @@ export default function App() {
             <TermsPage onBackHome={(sectionId) => navigate('home', sectionId)} />
           )}
 
-          {activePage === 'home' && <HomePage onNavigate={navigate} />}
+          {activePage === 'home' && (
+            <HomePage
+              memberPass={memberPass}
+              testimonials={combinedTestimonials}
+              onSubmitFeedback={handleSubmitFeedback}
+              onNavigate={navigate}
+            />
+          )}
         </main>
 
         <Footer onNavigate={navigate} />
@@ -567,8 +667,6 @@ export default function App() {
           onAccept={handleAcceptCookies}
           onOpenPrivacy={() => navigate('privacy')}
         />
-
-        <OfflineIndicator />
       </div>
     </ErrorBoundary>
   );
