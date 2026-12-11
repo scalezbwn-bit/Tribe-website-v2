@@ -71,7 +71,7 @@ export function HomePage({
                 src={BRAND_LOGO_FULL.src}
                 alt={BRAND_LOGO_FULL.alt}
                 fallbackLabel="The Tribe"
-                className="w-44 sm:w-56 md:w-68 h-auto object-contain mix-blend-multiply -my-4 md:-my-5"
+                className="w-44 sm:w-56 md:w-68 h-auto object-contain mix-blend-multiply filter hue-rotate-[90deg] saturate-150 -my-4 md:-my-5"
               />
             </button>
           </div>
